@@ -1,0 +1,998 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Committee Evaluation Response Reformatter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <!-- Export libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+            transform: translateY(-2px);
+        }
+        
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8f0fe;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .mapping-section {
+            margin: 30px 0;
+            padding: 25px;
+            background: #f8f9ff;
+            border-radius: 12px;
+            border-left: 5px solid #667eea;
+        }
+        
+        .mapping-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .mapping-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .mapping-item select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            flex: 1;
+        }
+        
+        .process-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 18px;
+            margin: 20px auto;
+            display: block;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .process-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .process-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .results {
+            margin-top: 30px;
+            padding: 25px;
+            background: #f8f9ff;
+            border-radius: 12px;
+            border-left: 5px solid #764ba2;
+            display: none;
+        }
+        
+        .export-section {
+            margin: 20px 0;
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .export-btn {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.3);
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4);
+        }
+        
+        .export-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .section-container {
+            margin: 30px 0;
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e6ff;
+        }
+        
+        .section-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #333;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .section-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .stat-item {
+            background: #f0f2ff;
+            padding: 5px 12px;
+            border-radius: 15px;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+        }
+        
+        .chart-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e0e6ff;
+        }
+        
+        .chart-tab {
+            padding: 10px 20px;
+            background: #f8f9ff;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px 8px 0 0;
+            margin-right: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .chart-tab.active {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .chart-tab:hover:not(.active) {
+            background: #e8f0fe;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .summary-card {
+            background: linear-gradient(135deg, #667eea20, #764ba220);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .summary-card h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .summary-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .toggle-section {
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .toggle-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .toggle-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .toggle-btn.inactive {
+            background: #ccc;
+            box-shadow: none;
+            transform: none;
+        }
+        
+        .output-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .output-table th, .output-table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #e0e6ff;
+        }
+        
+        .output-table th {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            font-weight: bold;
+        }
+        
+        .output-table tr:hover {
+            background: #f8f9ff;
+        }
+        
+        .download-btn {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+        }
+        
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(40, 167, 69, 0.4);
+        }
+        
+        .info {
+            background: #e8f4fd;
+            border: 1px solid #bee5eb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #0c5460;
+        }
+        
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏛️ Committee Evaluation Response Reformatter</h1>
+        
+        <div class="upload-area" id="uploadArea">
+            <p>📁 Drop your Excel/CSV file here or click to upload</p>
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                Choose File
+            </button>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+        </div>
+
+        <div class="info">
+            <strong>📋 Instructions:</strong>
+            <ul>
+                <li>Upload your Excel (.xlsx, .xls) or CSV file containing committee evaluation responses</li>
+                <li>The tool will automatically detect response columns and convert text responses to numerical scales</li>
+                <li><strong>Scale:</strong> Not Applicable=0, Strongly Disagree=1, Disagree=2, Agree=3, Strongly Agree=4</li>
+                <li>Results will show question numbers with counts for each response level (0-4)</li>
+                <li><strong>Sections:</strong> Committee Evaluation (Q1-10), Chairperson (Q1-17), Member Evaluations (Q18-97)</li>
+            </ul>
+        </div>
+
+        <div class="mapping-section" id="mappingSection" style="display: none;">
+            <h3>🔧 Response Mapping Configuration</h3>
+            <p>Adjust how text responses map to numerical values:</p>
+            <div class="mapping-grid" id="mappingGrid">
+                <!-- Mapping options will be populated here -->
+            </div>
+        </div>
+
+        <button class="process-btn" id="processBtn" disabled onclick="processData()">
+            🔄 Process Data
+        </button>
+
+        <div class="results" id="results">
+            <h3>📊 Committee Evaluation Analysis</h3>
+            
+            <div class="export-section" id="exportSection" style="display: none;">
+                <h4>📥 Export Options</h4>
+                <p>Export your analysis results in different formats:</p>
+                <button class="export-btn" onclick="exportToPDF()">
+                    📄 Export to PDF
+                </button>
+                <button class="export-btn" onclick="exportToJPG()">
+                    🖼️ Export to JPG
+                </button>
+            </div>
+            
+            <div id="sectionsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = null;
+        let processedData = null;
+        let sectionsData = null;
+        let currentView = 'summary';
+        let charts = {};
+        
+        // Updated response mapping with new scale
+        let responseMapping = {
+            'Not Applicable': 0,
+            'Not Applicable; You do not have sufficient information to answer this question': 0,
+            'Not Applicable; You do not have enough information.': 0,
+            'Strongly Disagree': 1,
+            'Disagree': 2,
+            'Agree': 3,
+            'Strongly Agree': 4
+        };
+
+        // Committee sections based on the specified structure
+        const committeeSections = {
+            'Committee Evaluation': { questions: 10, color: '#FF6B6B', startQ: 1, endQ: 10 },
+            'Chairperson (Derrick Munsele)': { questions: 17, color: '#4ECDC4', startQ: 1, endQ: 17 },
+            'Member Evaluation (Clarissa Chikamba)': { questions: 16, color: '#45B7D1', startQ: 18, endQ: 33 },
+            'Member Evaluation (Kapembwa Sindano)': { questions: 16, color: '#96CEB4', startQ: 34, endQ: 49 },
+            'Member Evaluation (Hamish Chipungu)': { questions: 16, color: '#FFEAA7', startQ: 50, endQ: 65 },
+            'Member Evaluation (Andrew Sibale)': { questions: 16, color: '#DDA0DD', startQ: 66, endQ: 81 },
+            'Member Evaluation (Annie Kawandami)': { questions: 16, color: '#FFB347', startQ: 82, endQ: 97 }
+        };
+
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            const fileName = file.name.toLowerCase();
+            
+            if (fileName.endsWith('.csv')) {
+                Papa.parse(file, {
+                    complete: function(results) {
+                        rawData = results.data;
+                        processFileData();
+                    },
+                    header: true,
+                    skipEmptyLines: true
+                });
+            } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                    
+                    // Convert to objects with headers
+                    const headers = jsonData[0];
+                    rawData = jsonData.slice(1).map(row => {
+                        const obj = {};
+                        headers.forEach((header, index) => {
+                            obj[header] = row[index] || '';
+                        });
+                        return obj;
+                    });
+                    
+                    processFileData();
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                alert('Please upload a CSV or Excel file');
+            }
+        }
+
+        function processFileData() {
+            if (!rawData || rawData.length === 0) {
+                document.getElementById('results').innerHTML = '<div class="error">No data found in file</div>';
+                return;
+            }
+
+            // Show mapping section
+            document.getElementById('mappingSection').style.display = 'block';
+            populateMappingOptions();
+            document.getElementById('processBtn').disabled = false;
+        }
+
+        function populateMappingOptions() {
+            const mappingGrid = document.getElementById('mappingGrid');
+            mappingGrid.innerHTML = '';
+            
+            Object.keys(responseMapping).forEach(response => {
+                const div = document.createElement('div');
+                div.className = 'mapping-item';
+                div.innerHTML = `
+                    <span style="flex: 1;">${response}:</span>
+                    <select onchange="updateMapping('${response}', this.value)">
+                        ${[0,1,2,3,4].map(val => 
+                            `<option value="${val}" ${responseMapping[response] === val ? 'selected' : ''}>${val}</option>`
+                        ).join('')}
+                    </select>
+                `;
+                mappingGrid.appendChild(div);
+            });
+        }
+
+        function updateMapping(response, value) {
+            responseMapping[response] = parseInt(value);
+        }
+
+        function processData() {
+            if (!rawData) return;
+
+            const results = {};
+            const sections = {};
+            
+            // Get all column headers that contain responses
+            const allColumns = Object.keys(rawData[0]);
+            const responseColumns = allColumns.filter(key => {
+                const lowerKey = key.toLowerCase();
+                return !lowerKey.includes('id:') && 
+                       !lowerKey.includes('timestamp') && 
+                       !lowerKey.includes('email:') &&
+                       !lowerKey.includes('name:') &&
+                       !lowerKey.includes('submission') &&
+                       !lowerKey.includes('response id') &&
+                       key.trim() !== '';
+            });
+
+            // Initialize sections based on committee structure
+            Object.keys(committeeSections).forEach(sectionName => {
+                sections[sectionName] = {
+                    questions: {},
+                    totals: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 },
+                    questionCount: 0,
+                    averageScore: 0
+                };
+            });
+
+            // Process each response column
+            responseColumns.forEach((column, index) => {
+                const questionNumber = `Q${index + 1}`;
+                results[questionNumber] = {
+                    0: 0, 1: 0, 2: 0, 3: 0, 4: 0,
+                    columnName: column
+                };
+
+                // Determine which section this question belongs to
+                const sectionName = determineSectionForQuestion(column, index + 1);
+                
+                if (sectionName) {
+                    sections[sectionName].questions[questionNumber] = results[questionNumber];
+                    sections[sectionName].questionCount++;
+                }
+
+                // Count responses
+                rawData.forEach(row => {
+                    const response = row[column];
+                    if (response && typeof response === 'string') {
+                        const mappedValue = findBestMatch(response.trim(), responseMapping);
+                        if (mappedValue !== null) {
+                            results[questionNumber][mappedValue]++;
+                            
+                            // Add to section totals
+                            if (sectionName && sections[sectionName]) {
+                                sections[sectionName].totals[mappedValue]++;
+                            }
+                        }
+                    }
+                });
+            });
+
+            // Calculate average scores for each section
+            Object.keys(sections).forEach(sectionName => {
+                const section = sections[sectionName];
+                let totalScore = 0;
+                let totalResponses = 0;
+                
+                Object.keys(section.totals).forEach(score => {
+                    const count = section.totals[score];
+                    totalScore += parseInt(score) * count;
+                    totalResponses += count;
+                });
+                
+                section.averageScore = totalResponses > 0 ? (totalScore / totalResponses).toFixed(2) : 0;
+            });
+
+            processedData = results;
+            sectionsData = sections;
+            displayResults();
+        }
+
+        function determineSectionForQuestion(columnName, questionIndex) {
+            // Committee Evaluation: Questions 1-10
+            if (questionIndex >= 1 && questionIndex <= 10) {
+                return 'Committee Evaluation';
+            }
+            // Chairperson: Questions 1-17 (Note: This overlaps with Committee Evaluation)
+            else if (questionIndex >= 1 && questionIndex <= 17) {
+                return 'Chairperson (Derrick Munsele)';
+            }
+            // Member Evaluation (Chanda Mwale): Questions 18-33
+            else if (questionIndex >= 18 && questionIndex <= 33) {
+                return 'Member Evaluation (Clarissa Chikamba)';
+            }
+            // Member Evaluation (Andrew Chilufya): Questions 34-49
+            else if (questionIndex >= 34 && questionIndex <= 49) {
+                return 'Member Evaluation (Kapembwa Sindano)';
+            }
+            // Member Evaluation (Richard Mhone): Questions 50-65
+            else if (questionIndex >= 50 && questionIndex <= 65) {
+                return 'Member Evaluation (Hamish Chipungu)';
+            }
+            // Member Evaluation (Emmanuel Mpundu): Questions 66-81
+            else if (questionIndex >= 66 && questionIndex <= 81) {
+                return 'Member Evaluation (Andrew Sibale)';
+            }
+            // Member Evaluation (Derrick Munsele): Questions 82-97
+            else if (questionIndex >= 82 && questionIndex <= 97) {
+                return 'Member Evaluation (Annie Kawandami)';
+            }
+            
+            return null; // Skip any other questions
+        }
+
+        function findBestMatch(response, mapping) {
+            const responseLower = response.toLowerCase().trim();
+            
+            // First try exact match (case insensitive)
+            for (const [key, value] of Object.entries(mapping)) {
+                if (responseLower === key.toLowerCase()) {
+                    return value;
+                }
+            }
+            
+            // Then try partial matches
+            for (const [key, value] of Object.entries(mapping)) {
+                if (responseLower.includes(key.toLowerCase()) || key.toLowerCase().includes(responseLower)) {
+                    return value;
+                }
+            }
+            
+            return null;
+        }
+
+        function displayResults() {
+            const resultsContainer = document.getElementById('results');
+            resultsContainer.style.display = 'block';
+            
+            document.getElementById('exportSection').style.display = 'block';
+            
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'summary';
+            summaryDiv.innerHTML = `
+                <h3>Summary</h3>
+                <p>Total Questions: ${Object.keys(processedData).length}</p>
+                <p>Total Sections: ${Object.keys(sectionsData).length}</p>
+            `;
+            resultsContainer.appendChild(summaryDiv);
+            
+            displaySectionsView();
+        }
+
+        function displaySectionsView() {
+            const container = document.getElementById('sectionsContainer');
+            container.innerHTML = '';
+
+            Object.keys(sectionsData).forEach(sectionName => {
+                const section = sectionsData[sectionName];
+                if (section.questionCount === 0) return;
+
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'section-container';
+                sectionDiv.innerHTML = `
+                    <div class="section-header">
+                        <h3>${sectionName}</h3>
+                        <p>Questions: ${section.questionCount} | Average Score: ${section.averageScore}</p>
+                    </div>
+                    <canvas id="chart_${sectionName.replace(/[^a-zA-Z0-9]/g, '_')}" width="400" height="200"></canvas>
+                `;
+                container.appendChild(sectionDiv);
+                
+                createSectionChart(sectionName, 'bar');
+            });
+        }
+
+        function createSectionChart(sectionName, chartType) {
+            const canvasId = `chart_${sectionName.replace(/[^a-zA-Z0-9]/g, '_')}`;
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            if (charts[canvasId]) {
+                charts[canvasId].destroy();
+            }
+
+            const section = sectionsData[sectionName];
+            
+            if (chartType === 'bar') {
+                const questionIds = Object.keys(section.questions).sort();
+                const labels = questionIds;
+                
+                const naData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[0] || 0;
+                });
+                
+                const sdData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[1] || 0;
+                });
+                
+                const dData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[2] || 0;
+                });
+                
+                const aData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[3] || 0;
+                });
+                
+                const saData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[4] || 0;
+                });
+                
+                charts[canvasId] = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Not Applicable',
+                                data: naData,
+                                backgroundColor: '#FF6B6B'
+                            },
+                            {
+                                label: 'Strongly Disagree',
+                                data: sdData,
+                                backgroundColor: '#4ECDC4'
+                            },
+                            {
+                                label: 'Disagree',
+                                data: dData,
+                                backgroundColor: '#45B7D1'
+                            },
+                            {
+                                label: 'Agree',
+                                data: aData,
+                                backgroundColor: '#96CEB4'
+                            },
+                            {
+                                label: 'Strongly Agree',
+                                data: saData,
+                                backgroundColor: '#FFEAA7'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            x: {
+                                stacked: true
+                            },
+                            y: {
+                                beginAtZero: true,
+                                stacked: true
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Export to PDF function
+        async function exportToPDF() {
+            try {
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = true);
+                exportButtons[0].textContent = '📄 Generating PDF...';
+
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pageWidth = 210;
+                const pageHeight = 297;
+                const margin = 20;
+                let currentY = margin;
+
+                // Add title page
+                pdf.setFontSize(20);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Committee Evaluation Analysis Report', pageWidth / 2, 50, { align: 'center' });
+                
+                pdf.setFontSize(12);
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, 70, { align: 'center' });
+                pdf.text(`Total Sections: ${Object.keys(sectionsData).filter(s => sectionsData[s].questionCount > 0).length}`, pageWidth / 2, 85, { align: 'center' });
+
+                // Add summary statistics
+                currentY = 110;
+                pdf.setFontSize(14);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Summary Statistics', margin, currentY);
+                currentY += 15;
+
+                let totalQuestions = 0;
+                let totalResponses = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+                
+                Object.values(sectionsData).forEach(section => {
+                    if (section.questionCount > 0) {
+                        totalQuestions += section.questionCount;
+                        Object.keys(totalResponses).forEach(score => {
+                            totalResponses[score] += section.totals[score] || 0;
+                        });
+                    }
+                });
+
+                const responseLabels = ['Not Applicable', 'Strongly Disagree', 'Disagree', 'Agree', 'Strongly Agree'];
+                const totalResponseCount = Object.values(totalResponses).reduce((a, b) => a + b, 0);
+
+                pdf.setFontSize(10);
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(`Total Questions Analyzed: ${totalQuestions}`, margin, currentY);
+                currentY += 8;
+                pdf.text(`Total Responses Collected: ${totalResponseCount}`, margin, currentY);
+                currentY += 15;
+
+                responseLabels.forEach((label, index) => {
+                    const count = totalResponses[index];
+                    const percentage = totalResponseCount > 0 ? ((count / totalResponseCount) * 100).toFixed(1) : 0;
+                    pdf.text(`${label}: ${count} (${percentage}%)`, margin, currentY);
+                    currentY += 6;
+                });
+
+                // Process each section
+                const sectionsWithData = Object.keys(sectionsData).filter(sectionName => 
+                    sectionsData[sectionName].questionCount > 0
+                );
+
+                for (let i = 0; i < sectionsWithData.length; i++) {
+                    const sectionName = sectionsWithData[i];
+                    const section = sectionsData[sectionName];
+                    
+                    if (currentY > pageHeight - 80) {
+                        pdf.addPage();
+                        currentY = margin;
+                    }
+
+                    currentY += 15;
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text(sectionName, margin, currentY);
+                    currentY += 10;
+
+                    pdf.setFontSize(10);
+                    pdf.setFont('helvetica', 'normal');
+                    pdf.text(`Questions: ${section.questionCount} | Average Score: ${section.averageScore}`, margin, currentY);
+                    currentY += 10;
+
+                    const sectionTotal = Object.values(section.totals).reduce((a, b) => a + b, 0);
+                    responseLabels.forEach((label, index) => {
+                        const count = section.totals[index] || 0;
+                        const percentage = sectionTotal > 0 ? ((count / sectionTotal) * 100).toFixed(1) : 0;
+                        pdf.text(`  ${label}: ${count} (${percentage}%)`, margin + 5, currentY);
+                        currentY += 5;
+                    });
+
+                    currentY += 10;
+                }
+
+                pdf.save('committee-evaluation-analysis.pdf');
+
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[0].textContent = '📄 Export to PDF';
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                alert('Error generating PDF. Please try again.');
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[0].textContent = '📄 Export to PDF';
+            }
+        }
+
+        // Export to JPG function
+        async function exportToJPG() {
+            try {
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = true);
+                exportButtons[1].textContent = '🖼️ Generating JPGs...';
+
+                const chartContainers = document.querySelectorAll('.section-container');
+                
+                if (chartContainers.length === 0) {
+                    alert('No charts found to export');
+                    exportButtons.forEach(btn => btn.disabled = false);
+                    exportButtons[1].textContent = '🖼️ Export to JPG';
+                    return;
+                }
+
+                for (let i = 0; i < chartContainers.length; i++) {
+                    const container = chartContainers[i];
+                    const sectionTitle = container.querySelector('h3').textContent;
+                    
+                    const cleanTitle = sectionTitle.replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '_');
+                    
+                    try {
+                        const canvas = await html2canvas(container, {
+                            scale: 2,
+                            useCORS: true,
+                            allowTaint: true,
+                            backgroundColor: '#ffffff',
+                            width: container.scrollWidth,
+                            height: container.scrollHeight,
+                            scrollX: 0,
+                            scrollY: 0
+                        });
+
+                        const link = document.createElement('a');
+                        link.download = `committee-evaluation-${cleanTitle}.jpg`;
+                        link.href = canvas.toDataURL('image/jpeg', 0.9);
+                        link.click();
+                        
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        
+                    } catch (chartError) {
+                        console.error(`Error capturing chart ${i + 1}:`, chartError);
+                    }
+                }
+
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[1].textContent = '🖼️ Export to JPG';
+                
+                alert(`Successfully exported ${chartContainers.length} chart(s) as individual JPG files`);
+                
+            } catch (error) {
+                console.error('Error generating JPGs:', error);
+                alert('Error generating JPGs. Please try again.');
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[1].textContent = '🖼️ Export to JPG';
+            }
+        }
+        
+    </script>
+</body>
+</html>

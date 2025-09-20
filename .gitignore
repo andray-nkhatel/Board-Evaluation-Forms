@@ -1,0 +1,14 @@
+# Ignore temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Ignore backup files
+*_backup.*
+*_bckup.*
+*_backup_*
+
+# Keep Excel files for reference
+# *.xlsx
+# *.xls

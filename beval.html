@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Board Evaluation Response Reformatter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <!-- Export libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+         {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+            transform: translateY(-2px);
+        }
+        
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8f0fe;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .mapping-section {
+            margin: 30px 0;
+            padding: 25px;
+            background: #f8f9ff;
+            border-radius: 12px;
+            border-left: 5px solid #667eea;
+        }
+        
+        .mapping-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .mapping-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .mapping-item select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            flex: 1;
+        }
+        
+        .process-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 18px;
+            margin: 20px auto;
+            display: block;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .process-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .process-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .results {
+            margin-top: 30px;
+            padding: 25px;
+            background: #f8f9ff;
+            border-radius: 12px;
+            border-left: 5px solid #764ba2;
+            display: none;
+        }
+        
+        .export-section {
+            margin: 20px 0;
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .export-btn {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.3);
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4);
+        }
+        
+        .export-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .section-container {
+            margin: 30px 0;
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e6ff;
+        }
+        
+        .section-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #333;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .section-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .stat-item {
+            background: #f0f2ff;
+            padding: 5px 12px;
+            border-radius: 15px;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+        }
+        
+        .chart-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e0e6ff;
+        }
+        
+        .chart-tab {
+            padding: 10px 20px;
+            background: #f8f9ff;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px 8px 0 0;
+            margin-right: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .chart-tab.active {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .chart-tab:hover:not(.active) {
+            background: #e8f0fe;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .summary-card {
+            background: linear-gradient(135deg, #667eea20, #764ba220);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .summary-card h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .summary-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .toggle-section {
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .toggle-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .toggle-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .toggle-btn.inactive {
+            background: #ccc;
+            box-shadow: none;
+            transform: none;
+        }
+        
+        .output-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .output-table th, .output-table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #e0e6ff;
+        }
+        
+        .output-table th {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            font-weight: bold;
+        }
+        
+        .output-table tr:hover {
+            background: #f8f9ff;
+        }
+        
+        .download-btn {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+        }
+        
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(40, 167, 69, 0.4);
+        }
+        
+        .info {
+            background: #e8f4fd;
+            border: 1px solid #bee5eb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #0c5460;
+        }
+        
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Board Evaluation Response Reformatter</h1>
+        
+        <div class="upload-area" id="uploadArea">
+            <p>📁 Drop your Excel/CSV file here or click to upload</p>
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                Choose File
+            </button>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+        </div>
+
+        <div class="info">
+            <strong>📋 Instructions:</strong>
+            <ul>
+                <li>Upload your Excel (.xlsx, .xls) or CSV file containing board evaluation responses</li>
+                <li>The tool will automatically detect response columns and convert text responses to numerical scales</li>
+                <li><strong>New Scale:</strong> Not Applicable=0, Strongly Disagree=1, Disagree=2, Agree=3, Strongly Agree=4</li>
+                <li>Results will show question numbers with counts for each response level (0-4)</li>
+            </ul>
+        </div>
+
+        <div class="mapping-section" id="mappingSection" style="display: none;">
+            <h3>🔧 Response Mapping Configuration</h3>
+            <p>Adjust how text responses map to numerical values:</p>
+            <div class="mapping-grid" id="mappingGrid">
+                <!-- Mapping options will be populated here -->
+            </div>
+        </div>
+
+        <button class="process-btn" id="processBtn" disabled onclick="processData()">
+            🔄 Process Data
+        </button>
+
+        <div class="results" id="results">
+            <h3>📊 Board Evaluation Analysis</h3>
+            
+            <div class="export-section" id="exportSection" style="display: none;">
+                <h4>📥 Export Options</h4>
+                <p>Export your analysis results in different formats:</p>
+                <button class="export-btn" onclick="exportToPDF()">
+                    📄 Export to PDF
+                </button>
+                <button class="export-btn" onclick="exportToJPG()">
+                    🖼️ Export to JPG
+                </button>
+            </div>
+            
+            <div id="sectionsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = null;
+        let processedData = null;
+        let sectionsData = null;
+        let currentView = 'summary';
+        let charts = {};
+        
+        // Updated response mapping with new scale
+        let responseMapping = {
+            'Not Applicable': 0,
+            'Not Applicable; You do not have sufficient information to answer this question': 0,
+            'Not Applicable; You do not have enough information.': 0,
+            'Strongly Disagree': 1,
+            'Disagree': 2,
+            'Agree': 3,
+            'Strongly Agree': 4
+        };
+
+        // Updated board sections with correct question counts
+        const boardSections = {
+            'Board Role & Agenda Setting': { questions: 8, color: '#FF6B6B' },
+            'Composition, Independence & Quality of Board': { questions: 20, color: '#4ECDC4' },
+            'Director Orientation & Development': { questions: 5, color: '#45B7D1' },
+            'Board Leadership, Teamwork & Management Relations': { questions: 4, color: '#96CEB4' },
+            'Board & Committee Meetings, Process & Procedures': { questions: 12, color: '#FFEAA7' },
+            'Board Evaluation, Compensation & Ownership': { questions: 7, color: '#DDA0DD' },
+            'Understand Business & Risk Management': { questions: 4, color: '#FFB347' },
+            'Oversight of Financial Reporting Process, Including Internal Controls': { questions: 4, color: '#87CEEB' },
+            'Oversight of Audit Functions': { questions: 6, color: '#F0E68C' },
+            'Management & Compensation': { questions: 4, color: '#FFA07A' },
+            'Succession Plan': { questions: 4, color: '#98FB98' },
+            'Ethics': { questions: 4, color: '#F5DEB3' },
+            'Individual Director Evaluations': { questions: 0, color: '#D3D3D3' } // Will be calculated dynamically
+        };
+
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            const fileName = file.name.toLowerCase();
+            
+            if (fileName.endsWith('.csv')) {
+                Papa.parse(file, {
+                    complete: function(results) {
+                        rawData = results.data;
+                        processFileData();
+                    },
+                    header: true,
+                    skipEmptyLines: true
+                });
+            } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                    
+                    // Convert to objects with headers
+                    const headers = jsonData[0];
+                    rawData = jsonData.slice(1).map(row => {
+                        const obj = {};
+                        headers.forEach((header, index) => {
+                            obj[header] = row[index] || '';
+                        });
+                        return obj;
+                    });
+                    
+                    processFileData();
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                alert('Please upload a CSV or Excel file');
+            }
+        }
+
+        function processFileData() {
+            if (!rawData || rawData.length === 0) {
+                document.getElementById('results').innerHTML = '<div class="error">No data found in file</div>';
+                return;
+            }
+
+            // Show mapping section
+            document.getElementById('mappingSection').style.display = 'block';
+            populateMappingOptions();
+            document.getElementById('processBtn').disabled = false;
+        }
+
+        function populateMappingOptions() {
+            const mappingGrid = document.getElementById('mappingGrid');
+            mappingGrid.innerHTML = '';
+            
+            Object.keys(responseMapping).forEach(response => {
+                const div = document.createElement('div');
+                div.className = 'mapping-item';
+                div.innerHTML = `
+                    <span style="flex: 1;">${response}:</span>
+                    <select onchange="updateMapping('${response}', this.value)">
+                        ${[0,1,2,3,4].map(val => 
+                            `<option value="${val}" ${responseMapping[response] === val ? 'selected' : ''}>${val}</option>`
+                        ).join('')}
+                    </select>
+                `;
+                mappingGrid.appendChild(div);
+            });
+        }
+
+        function updateMapping(response, value) {
+            responseMapping[response] = parseInt(value);
+        }
+
+        function processData() {
+            if (!rawData) return;
+
+            const results = {};
+            const sections = {};
+            
+            // Get all column headers that contain responses
+            const allColumns = Object.keys(rawData[0]);
+            const responseColumns = allColumns.filter(key => {
+                const lowerKey = key.toLowerCase();
+                // Only filter out columns that are clearly metadata, not question text
+                return !lowerKey.includes('id:') && 
+                       !lowerKey.includes('timestamp') && 
+                       !lowerKey.includes('email:') &&
+                       !lowerKey.includes('name:') &&
+                       !lowerKey.includes('submission') &&
+                       !lowerKey.includes('response id') &&
+                       key.trim() !== '';
+            });
+
+            // Add debugging
+            console.log('Total columns found:', allColumns.length);
+            console.log('Response columns after filtering:', responseColumns.length);
+            console.log('Filtered out columns:', allColumns.filter(key => 
+                key.toLowerCase().includes('id') || 
+                key.toLowerCase().includes('time') || 
+                key.toLowerCase().includes('email') ||
+                key.toLowerCase().includes('name') ||
+                key.trim() === ''
+            ));
+            console.log('First few columns:', allColumns.slice(0, 10));
+            console.log('Last few columns:', allColumns.slice(-10));
+
+            // Initialize sections based on predefined structure
+            Object.keys(boardSections).forEach(sectionName => {
+                sections[sectionName] = {
+                    questions: {},
+                    totals: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 },
+                    questionCount: 0,
+                    averageScore: 0
+                };
+            });
+
+            // Process each response column
+            responseColumns.forEach((column, index) => {
+                const questionNumber = `Q${index + 1}`;
+                results[questionNumber] = {
+                    0: 0, 1: 0, 2: 0, 3: 0, 4: 0,
+                    columnName: column
+                };
+
+                // Determine which section this question belongs to
+                const sectionName = determineSectionForQuestion(column, index + 1);
+                
+                // Add debugging for section assignment
+                if (index < 5 || index >= responseColumns.length - 5) {
+                    console.log(`Question ${index + 1} (${column}) -> Section: ${sectionName}`);
+                }
+                
+                if (sectionName) {
+                    // Create section if it doesn't exist
+                    if (!sections[sectionName]) {
+                        sections[sectionName] = {
+                            questions: {},
+                            totals: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 },
+                            questionCount: 0,
+                            averageScore: 0
+                        };
+                    }
+                    
+                    sections[sectionName].questions[questionNumber] = results[questionNumber];
+                    sections[sectionName].questionCount++;
+                }
+
+                // Count responses
+                rawData.forEach(row => {
+                    const response = row[column];
+                    if (response && typeof response === 'string') {
+                        const mappedValue = findBestMatch(response.trim(), responseMapping);
+                        if (mappedValue !== null) {
+                            results[questionNumber][mappedValue]++;
+                            
+                            // Add debugging - log the mapping
+                            if (questionNumber === 'Q1') { // Just log for first question
+                                console.log('Response:', response, 'Mapped to:', mappedValue);
+                            }
+                            
+                            // Add to section totals
+                            if (sectionName && sections[sectionName]) {
+                                sections[sectionName].totals[mappedValue]++;
+                            }
+                        }
+                    }
+                });
+            });
+
+            // Calculate average scores for each section
+            Object.keys(sections).forEach(sectionName => {
+                const section = sections[sectionName];
+                let totalScore = 0;
+                let totalResponses = 0;
+                
+                Object.keys(section.totals).forEach(score => {
+                    const count = section.totals[score];
+                    totalScore += parseInt(score) * count;
+                    totalResponses += count;
+                });
+                
+                section.averageScore = totalResponses > 0 ? (totalScore / totalResponses).toFixed(2) : 0;
+            });
+
+            processedData = results;
+            sectionsData = sections;
+            displayResults();
+        }
+
+        function determineSectionForQuestion(columnName, questionIndex) {
+            // Based on the actual MICCL Board Evaluation Form CSV structure
+            // Questions 1-8: Board Role & Agenda Setting
+            if (questionIndex >= 1 && questionIndex <= 8) {
+                return 'Board Role & Agenda Setting';
+            }
+            // Questions 9-28: Composition, Independence & Quality of Board
+            else if (questionIndex >= 9 && questionIndex <= 28) {
+                return 'Composition, Independence & Quality of Board';
+            }
+            // Questions 29-33: Director Orientation & Development
+            else if (questionIndex >= 29 && questionIndex <= 33) {
+                return 'Director Orientation & Development';
+            }
+            // Questions 34-37: Board Leadership, Teamwork & Management Relations
+            else if (questionIndex >= 34 && questionIndex <= 37) {
+                return 'Board Leadership, Teamwork & Management Relations';
+            }
+            // Questions 38-49: Board & Committee Meetings, Process & Procedures
+            else if (questionIndex >= 38 && questionIndex <= 49) {
+                return 'Board & Committee Meetings, Process & Procedures';
+            }
+            // Questions 50-56: Board Evaluation, Compensation & Ownership
+            else if (questionIndex >= 50 && questionIndex <= 56) {
+                return 'Board Evaluation, Compensation & Ownership';
+            }
+            // Questions 57-60: Understand Business & Risk Management
+            else if (questionIndex >= 57 && questionIndex <= 60) {
+                return 'Understand Business & Risk Management';
+            }
+            // Questions 61-64: Oversight of Financial Reporting Process
+            else if (questionIndex >= 61 && questionIndex <= 64) {
+                return 'Oversight of Financial Reporting Process, Including Internal Controls';
+            }
+            // Questions 65-70: Oversight of Audit Functions
+            else if (questionIndex >= 65 && questionIndex <= 70) {
+                return 'Oversight of Audit Functions';
+            }
+            // Questions 71-74: Management & Compensation
+            else if (questionIndex >= 71 && questionIndex <= 74) {
+                return 'Management & Compensation';
+            }
+            // Questions 75-78: Succession Plan
+            else if (questionIndex >= 75 && questionIndex <= 78) {
+                return 'Succession Plan';
+            }
+            // Questions 79-85: Ethics
+            else if (questionIndex >= 79 && questionIndex <= 85) {
+                return 'Ethics';
+            }
+            // Individual Director Evaluations (Questions 86-175)
+            // Dennies Moonga: Questions 86-100 (15 questions)
+            else if (questionIndex >= 86 && questionIndex <= 100) {
+                return 'Individual Director: Dennies Moonga';
+            }
+            // Clarissa Chikamba: Questions 101-115 (15 questions)
+            else if (questionIndex >= 101 && questionIndex <= 115) {
+                return 'Individual Director: Clarissa Chikamba';
+            }
+            // Ivy Nawa Musopelo: Questions 116-130 (15 questions)
+            else if (questionIndex >= 116 && questionIndex <= 130) {
+                return 'Individual Director: Ivy Nawa Musopelo';
+            }
+            // Derrick Munsele: Questions 131-145 (15 questions)
+            else if (questionIndex >= 131 && questionIndex <= 145) {
+                return 'Individual Director: Derrick Munsele';
+            }
+            // Doreen Musa Nketani: Questions 146-160 (15 questions)
+            else if (questionIndex >= 146 && questionIndex <= 160) {
+                return 'Individual Director: Doreen Musa Nketani';
+            }
+            // Leah Kaoma: Questions 161-175 (15 questions)
+            else if (questionIndex >= 161 && questionIndex <= 175) {
+                return 'Individual Director: Leah Kaoma';
+            }
+            
+            return null; // Skip any other questions
+        }
+
+        function extractDirectorNameFromBatch(columnName, questionIndex) {
+            // List of known directors in order with their question ranges
+            if (questionIndex >= 86 && questionIndex <= 100) {
+                return 'Dennies Moonga';
+            } else if (questionIndex >= 101 && questionIndex <= 115) {
+                return 'Clarissa Chikamba';
+            } else if (questionIndex >= 116 && questionIndex <= 130) {
+                return 'Ivy Nawa Musopelo';
+            } else if (questionIndex >= 131 && questionIndex <= 145) {
+                return 'Derrick Munsele';
+            } else if (questionIndex >= 146 && questionIndex <= 160) {
+                return 'Doreen Musa Nketani';
+            } else if (questionIndex >= 161 && questionIndex <= 175) {
+                return 'Leah Kaoma';
+            }
+            
+            return null;
+        }
+
+        function findBestMatch(response, mapping) {
+            // Find the best match for a response in the mapping
+            const responseLower = response.toLowerCase().trim();
+            
+            // First try exact match (case insensitive)
+            for (const [key, value] of Object.entries(mapping)) {
+                if (responseLower === key.toLowerCase()) {
+                    return value;
+                }
+            }
+            
+            // Then try partial matches
+            for (const [key, value] of Object.entries(mapping)) {
+                if (responseLower.includes(key.toLowerCase()) || key.toLowerCase().includes(responseLower)) {
+                    return value;
+                }
+            }
+            
+            // If no match found, return null
+            return null;
+        }
+
+        function displayResults() {
+            // Display the processed results
+            const resultsContainer = document.getElementById('results');
+            resultsContainer.style.display = 'block'; // Show the results div
+            
+            // Show export section
+            document.getElementById('exportSection').style.display = 'block';
+            
+            // Show summary statistics
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'summary';
+            summaryDiv.innerHTML = `
+                <h3>Summary</h3>
+                <p>Total Questions: ${Object.keys(processedData).length}</p>
+                <p>Total Sections: ${Object.keys(sectionsData).length}</p>
+            `;
+            resultsContainer.appendChild(summaryDiv);
+            
+            // Show sections view
+            displaySectionsView();
+        }
+
+        function displaySectionsView() {
+            const container = document.getElementById('sectionsContainer');
+            container.innerHTML = '';
+
+            Object.keys(sectionsData).forEach(sectionName => {
+                const section = sectionsData[sectionName];
+                if (section.questionCount === 0) return;
+
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'section-container';
+                sectionDiv.innerHTML = `
+                    <div class="section-header">
+                        <h3>${sectionName}</h3>
+                        <p>Questions: ${section.questionCount}</p>
+                    </div>
+                    <canvas id="chart_${sectionName.replace(/[^a-zA-Z0-9]/g, '_')}" width="400" height="200"></canvas>
+                `;
+                container.appendChild(sectionDiv);
+                
+                // Automatically create bar chart for each section
+                createSectionChart(sectionName, 'bar');
+            });
+        }
+
+        function createSectionChart(sectionName, chartType) {
+            const canvasId = `chart_${sectionName.replace(/[^a-zA-Z0-9]/g, '_')}`;
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            if (charts[canvasId]) {
+                charts[canvasId].destroy();
+            }
+
+            const section = sectionsData[sectionName];
+            
+            // Add debugging - log the section data
+            console.log('Section:', sectionName, section);
+            
+            if (chartType === 'bar') {
+                // Create bar chart for this section
+                const questionIds = Object.keys(section.questions).sort();
+                const labels = questionIds;
+                
+                // Prepare data for all response types
+                const naData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[0] || 0; // Not Applicable
+                });
+                
+                const sdData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[1] || 0; // Strongly Disagree
+                });
+                
+                const dData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[2] || 0; // Disagree
+                });
+                
+                const aData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[3] || 0; // Agree
+                });
+                
+                const saData = questionIds.map(questionId => {
+                    const q = section.questions[questionId];
+                    return q[4] || 0; // Strongly Agree
+                });
+
+                // Add debugging - log the data arrays
+                console.log('Data arrays:', { naData, sdData, dData, aData, saData });
+                
+                charts[canvasId] = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Not Applicable',
+                                data: naData,
+                                backgroundColor: '#FF6B6B'
+                            },
+                            {
+                                label: 'Strongly Disagree',
+                                data: sdData,
+                                backgroundColor: '#4ECDC4'
+                            },
+                            {
+                                label: 'Disagree',
+                                data: dData,
+                                backgroundColor: '#45B7D1'
+                            },
+                            {
+                                label: 'Agree',
+                                data: aData,
+                                backgroundColor: '#96CEB4'
+                            },
+                            {
+                                label: 'Strongly Agree',
+                                data: saData,
+                                backgroundColor: '#FFEAA7'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            x: {
+                                stacked: true
+                            },
+                            y: {
+                                beginAtZero: true,
+                                stacked: true
+                            }
+                        }
+                    }
+                });
+            } else if (chartType === 'pie') {
+                // Create pie chart for this section
+                const totalResponses = section.totals;
+                const labels = ['Not Applicable', 'Strongly Disagree', 'Disagree', 'Agree', 'Strongly Agree'];
+                const data = [totalResponses[0] || 0, totalResponses[1] || 0, totalResponses[2] || 0, totalResponses[3] || 0, totalResponses[4] || 0];
+                const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7'];
+
+                charts[canvasId] = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: colors
+                        }]
+                    },
+                    options: {
+                        responsive: true
+                    }
+                });
+            }
+        }
+
+        // Export to PDF function
+        
+
+// Export to PDF function
+        async function exportToPDF() {
+            try {
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = true);
+                exportButtons[0].textContent = '📄 Generating PDF...';
+
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                // A4 dimensions in mm
+                const pageWidth = 210;
+                const pageHeight = 297;
+                const margin = 20;
+                const contentWidth = pageWidth - (2 * margin);
+                let currentY = margin;
+
+                // Add title page
+                pdf.setFontSize(20);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Board Evaluation Analysis Report', pageWidth / 2, 50, { align: 'center' });
+                
+                pdf.setFontSize(12);
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, 70, { align: 'center' });
+                pdf.text(`Total Sections: ${Object.keys(sectionsData).filter(s => sectionsData[s].questionCount > 0).length}`, pageWidth / 2, 85, { align: 'center' });
+                
+                // Add summary statistics
+                currentY = 110;
+                pdf.setFontSize(14);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Summary Statistics', margin, currentY);
+                currentY += 15;
+
+                // Calculate overall statistics
+                let totalQuestions = 0;
+                let totalResponses = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+                
+                Object.values(sectionsData).forEach(section => {
+                    if (section.questionCount > 0) {
+                        totalQuestions += section.questionCount;
+                        Object.keys(totalResponses).forEach(score => {
+                            totalResponses[score] += section.totals[score] || 0;
+                        });
+                    }
+                });
+
+                const responseLabels = ['Not Applicable', 'Strongly Disagree', 'Disagree', 'Agree', 'Strongly Agree'];
+                const totalResponseCount = Object.values(totalResponses).reduce((a, b) => a + b, 0);
+
+                pdf.setFontSize(10);
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(`Total Questions Analyzed: ${totalQuestions}`, margin, currentY);
+                currentY += 8;
+                pdf.text(`Total Responses Collected: ${totalResponseCount}`, margin, currentY);
+                currentY += 15;
+
+                // Overall response distribution
+                responseLabels.forEach((label, index) => {
+                    const count = totalResponses[index];
+                    const percentage = totalResponseCount > 0 ? ((count / totalResponseCount) * 100).toFixed(1) : 0;
+                    pdf.text(`${label}: ${count} (${percentage}%)`, margin, currentY);
+                    currentY += 6;
+                });
+
+                // Process each section
+                const sectionsWithData = Object.keys(sectionsData).filter(sectionName => 
+                    sectionsData[sectionName].questionCount > 0
+                );
+
+                for (let i = 0; i < sectionsWithData.length; i++) {
+                    const sectionName = sectionsWithData[i];
+                    const section = sectionsData[sectionName];
+                    
+                    // Check if we need a new page
+                    if (currentY > pageHeight - 80) {
+                        pdf.addPage();
+                        currentY = margin;
+                    }
+
+                    // Section header
+                    currentY += 15;
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    
+                    // Handle long section names
+                    const maxLineLength = 45;
+                    if (sectionName.length > maxLineLength) {
+                        const words = sectionName.split(' ');
+                        let lines = [''];
+                        let currentLine = 0;
+                        
+                        words.forEach(word => {
+                            if ((lines[currentLine] + ' ' + word).length > maxLineLength) {
+                                lines.push(word);
+                                currentLine++;
+                            } else {
+                                lines[currentLine] += (lines[currentLine] === '' ? '' : ' ') + word;
+                            }
+                        });
+                        
+                        lines.forEach(line => {
+                            pdf.text(line, margin, currentY);
+                            currentY += 7;
+                        });
+                    } else {
+                        pdf.text(sectionName, margin, currentY);
+                        currentY += 10;
+                    }
+
+                    // Section statistics
+                    pdf.setFontSize(10);
+                    pdf.setFont('helvetica', 'normal');
+                    pdf.text(`Questions: ${section.questionCount} | Average Score: ${section.averageScore}`, margin, currentY);
+                    currentY += 10;
+
+                    // Response distribution for this section
+                    const sectionTotal = Object.values(section.totals).reduce((a, b) => a + b, 0);
+                    responseLabels.forEach((label, index) => {
+                        const count = section.totals[index] || 0;
+                        const percentage = sectionTotal > 0 ? ((count / sectionTotal) * 100).toFixed(1) : 0;
+                        pdf.text(`  ${label}: ${count} (${percentage}%)`, margin + 5, currentY);
+                        currentY += 5;
+                    });
+
+                    // Draw response distribution chart
+                    currentY += 5;
+                    
+                    if (sectionTotal > 0) {
+                        // Chart title
+                        pdf.setFontSize(9);
+                        pdf.setFont('helvetica', 'bold');
+                        pdf.text('Response Distribution:', margin, currentY);
+                        currentY += 8;
+                        
+                        // Create horizontal bar chart
+                        const chartHeight = 30;
+                        const chartY = currentY;
+                        const maxBarWidth = contentWidth - 60; // Leave space for labels
+                        
+                        // Draw chart background
+                        pdf.setDrawColor(200, 200, 200);
+                        pdf.setLineWidth(0.1);
+                        pdf.rect(margin + 50, chartY, maxBarWidth, chartHeight);
+                        
+                        // Colors for each response type
+                        const colors = [
+                            [255, 107, 107],   // Not Applicable - Red
+                            [220, 53, 69],     // Strongly Disagree - Dark Red
+                            [255, 193, 7],     // Disagree - Yellow
+                            [40, 167, 69],     // Agree - Green
+                            [25, 135, 84]      // Strongly Agree - Dark Green
+                        ];
+                        
+                        let cumulativeHeight = 0;
+                        
+                        responseLabels.forEach((label, index) => {
+                            const count = section.totals[index] || 0;
+                            const percentage = (count / sectionTotal) * 100;
+                            const barHeight = (count / sectionTotal) * chartHeight;
+                            
+                            if (count > 0) {
+                                // Draw bar segment
+                                pdf.setFillColor(...colors[index]);
+                                pdf.rect(margin + 50, chartY + cumulativeHeight, maxBarWidth, barHeight, 'F');
+                                
+                                // Add percentage label inside bar if there's space
+                                if (barHeight > 4) {
+                                    pdf.setFontSize(7);
+                                    pdf.setFont('helvetica', 'normal');
+                                    pdf.setTextColor(255, 255, 255); // White text
+                                    const labelY = chartY + cumulativeHeight + (barHeight / 2) + 1;
+                                    pdf.text(`${percentage.toFixed(1)}%`, margin + 50 + (maxBarWidth / 2), labelY, { align: 'center' });
+                                }
+                                
+                                cumulativeHeight += barHeight;
+                            }
+                        });
+                        
+                        // Reset text color
+                        pdf.setTextColor(0, 0, 0);
+                        
+                        // Add legend to the right of the chart
+                        pdf.setFontSize(7);
+                        pdf.setFont('helvetica', 'normal');
+                        let legendY = chartY;
+                        
+                        responseLabels.forEach((label, index) => {
+                            const count = section.totals[index] || 0;
+                            const percentage = sectionTotal > 0 ? (count / sectionTotal) * 100 : 0;
+                            
+                            // Draw color box
+                            pdf.setFillColor(...colors[index]);
+                            pdf.rect(margin + maxBarWidth + 55, legendY, 3, 3, 'F');
+                            
+                            // Add label and count
+                            const shortLabel = label.replace('Strongly ', 'S.').replace('Not Applicable', 'N/A');
+                            pdf.text(`${shortLabel}: ${count} (${percentage.toFixed(1)}%)`, margin + maxBarWidth + 60, legendY + 2);
+                            legendY += 5;
+                        });
+                        
+                        currentY += chartHeight + 15;
+                    } else {
+                        pdf.setFontSize(9);
+                        pdf.text('No responses recorded for this section', margin, currentY);
+                        currentY += 10;
+                    }
+
+                    // Add individual question details for important sections
+                    if (section.questionCount <= 10) {
+                        pdf.setFontSize(9);
+                        pdf.text('Question Breakdown:', margin, currentY);
+                        currentY += 7;
+                        
+                        const questionIds = Object.keys(section.questions).sort();
+                        questionIds.slice(0, 8).forEach(questionId => {
+                            const q = section.questions[questionId];
+                            const qTotal = Object.values(q).filter((_, idx) => idx !== 'columnName').reduce((a, b) => a + b, 0);
+                            if (qTotal > 0) {
+                                const avgScore = ((q[1] * 1 + q[2] * 2 + q[3] * 3 + q[4] * 4) / qTotal).toFixed(1);
+                                pdf.text(`  ${questionId}: Avg ${avgScore} (${qTotal} responses)`, margin + 5, currentY);
+                                currentY += 5;
+                            }
+                        });
+                        currentY += 5;
+                    }
+                }
+
+                // Add footer with page numbers
+                const totalPages = pdf.getNumberOfPages();
+                for (let i = 1; i <= totalPages; i++) {
+                    pdf.setPage(i);
+                    pdf.setFontSize(8);
+                    pdf.setFont('helvetica', 'normal');
+                    pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 30, pageHeight - 10, { align: 'center' });
+                }
+
+                pdf.save('board-evaluation-analysis.pdf');
+
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[0].textContent = '📄 Export to PDF';
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                alert('Error generating PDF. Please try again.');
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[0].textContent = '📄 Export to PDF';
+            }
+        }        // Export to JPG function
+        async function exportToJPG() {
+            try {
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = true);
+                exportButtons[1].textContent = '🖼️ Generating JPGs...';
+
+                // Get all chart containers
+                const chartContainers = document.querySelectorAll('.section-container');
+                
+                if (chartContainers.length === 0) {
+                    alert('No charts found to export');
+                    exportButtons.forEach(btn => btn.disabled = false);
+                    exportButtons[1].textContent = '🖼️ Export to JPG';
+                    return;
+                }
+
+                // Export each chart individually
+                for (let i = 0; i < chartContainers.length; i++) {
+                    const container = chartContainers[i];
+                    const sectionTitle = container.querySelector('h3').textContent;
+                    
+                    // Clean up section title for filename
+                    const cleanTitle = sectionTitle.replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '_');
+                    
+                    try {
+                        // Capture each chart with its actual dimensions
+                        const canvas = await html2canvas(container, {
+                            scale: 2,
+                            useCORS: true,
+                            allowTaint: true,
+                            backgroundColor: '#ffffff',
+                            width: container.scrollWidth,
+                            height: container.scrollHeight,
+                            scrollX: 0,
+                            scrollY: 0
+                        });
+
+                        // Create download link for this chart
+                        const link = document.createElement('a');
+                        link.download = `board-evaluation-${cleanTitle}.jpg`;
+                        link.href = canvas.toDataURL('image/jpeg', 0.9);
+                        link.click();
+                        
+                        // Small delay between downloads to avoid browser issues
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        
+                    } catch (chartError) {
+                        console.error(`Error capturing chart ${i + 1}:`, chartError);
+                    }
+                }
+
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[1].textContent = '🖼️ Export to JPG';
+                
+                alert(`Successfully exported ${chartContainers.length} chart(s) as individual JPG files`);
+                
+            } catch (error) {
+                console.error('Error generating JPGs:', error);
+                alert('Error generating JPGs. Please try again.');
+                const exportButtons = document.querySelectorAll('.export-btn');
+                exportButtons.forEach(btn => btn.disabled = false);
+                exportButtons[1].textContent = '🖼️ Export to JPG';
+            }
+        }
+        
+    </script>
+</body>
+</html>
